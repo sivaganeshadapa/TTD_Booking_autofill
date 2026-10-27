@@ -1,4 +1,4 @@
-﻿// TTD Darshan Auto-Fill Pro - Popup Script v2.1
+// TTD Darshan Auto-Fill Pro - Popup Script v2.2
 'use strict';
 
 const MAX_PILGRIMS = 6;
@@ -7,6 +7,7 @@ const MAX_PILGRIMS = 6;
 
 document.addEventListener('DOMContentLoaded', async () => {
   setupTabs();
+  setupContactSection();
   buildPilgrimCards();
   await loadAllData();
   attachListeners();
@@ -20,49 +21,100 @@ function setupTabs() {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
       tab.classList.add('active');
-      document.getElementById('tab-' + tab.dataset.tab).classList.add('active');
+      const target = document.getElementById('tab-' + tab.dataset.tab);
+      if (target) target.classList.add('active');
     });
   });
 }
 
-// --- PILGRIM CARD BUILDER ---
+// --- CONTACT SECTION SETUP ---
+
+function setupContactSection() {
+  const toggle = document.getElementById('contactToggle');
+  const section = document.getElementById('contactSection');
+  if (toggle && section) {
+    toggle.addEventListener('click', (e) => {
+      if (e.target.id === 'btnClearContact') return;
+      section.classList.toggle('collapsed');
+    });
+  }
+
+  const clearBtn = document.getElementById('btnClearContact');
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      ['contactEmail', 'contactMobile', 'contactCity', 'contactState', 'contactPincode', 'contactAddress'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      updateContactDot();
+      saveAllData();
+      showBanner('success', 'Contact details cleared');
+    });
+  }
+
+  ['contactEmail', 'contactMobile', 'contactCity', 'contactState', 'contactPincode', 'contactAddress'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', updateContactDot);
+      el.addEventListener('change', () => {
+        updateContactDot();
+        saveAllData();
+      });
+    }
+  });
+}
+
+function updateContactDot() {
+  const email = document.getElementById('contactEmail')?.value?.trim();
+  const mobile = document.getElementById('contactMobile')?.value?.trim();
+  const city = document.getElementById('contactCity')?.value?.trim();
+  const state = document.getElementById('contactState')?.value;
+  const pin = document.getElementById('contactPincode')?.value?.trim();
+
+  const isFilled = !!(email || mobile || city || state || pin);
+  const dot = document.getElementById('dot_contact');
+  if (dot) dot.classList.toggle('active', isFilled);
+}
+
+// --- PILGRIM CARDS BUILDER ---
 
 function buildPilgrimCards() {
   const list = document.getElementById('pilgrimList');
+  if (!list) return;
   list.innerHTML = '';
   for (let i = 0; i < MAX_PILGRIMS; i++) {
-    list.appendChild(createCard(i));
+    list.appendChild(createPilgrimCard(i));
   }
 }
 
-function createCard(i) {
+function createPilgrimCard(i) {
   const card = document.createElement('div');
   card.className = 'pilgrim-card' + (i > 0 ? ' collapsed' : '');
-  card.id = "card_";
+  card.id = `card_${i}`;
 
-  card.innerHTML = 
-    <div class="pilgrim-card-header" data-index="">
+  card.innerHTML = `
+    <div class="pilgrim-card-header" data-index="${i}">
       <div class="pilgrim-card-title">
-        <span class="filled-dot" id="dot_"></span>
-        Pilgrim 
+        <span class="filled-dot" id="dot_${i}"></span>
+        Pilgrim ${i + 1}
       </div>
       <div class="pilgrim-card-actions">
-        <button class="btn-clear-pilgrim" data-clear="">Clear</button>
+        <button class="btn-clear-pilgrim" data-clear="${i}" type="button">Clear</button>
         <span class="collapse-arrow">▼</span>
       </div>
     </div>
     <div class="pilgrim-card-body">
       <div class="field-group field-full">
-        <label for="name_">Full Name *</label>
-        <input type="text" id="name_" placeholder="As on Aadhaar / Passport" maxlength="80" autocomplete="off" />
+        <label for="name_${i}">Full Name *</label>
+        <input type="text" id="name_${i}" placeholder="As on Govt Photo ID" maxlength="80" autocomplete="off" />
       </div>
       <div class="field-group">
-        <label for="age_">Age *</label>
-        <input type="number" id="age_" placeholder="Age" min="1" max="120" />
+        <label for="age_${i}">Age *</label>
+        <input type="number" id="age_${i}" placeholder="Age" min="1" max="120" />
       </div>
       <div class="field-group">
-        <label for="gender_">Gender *</label>
-        <select id="gender_">
+        <label for="gender_${i}">Gender *</label>
+        <select id="gender_${i}">
           <option value="">Select</option>
           <option value="Male">Male</option>
           <option value="Female">Female</option>
@@ -70,30 +122,33 @@ function createCard(i) {
         </select>
       </div>
       <div class="field-group">
-        <label for="idType_">Photo ID Type *</label>
-        <select id="idType_">
+        <label for="idType_${i}">Photo ID Proof *</label>
+        <select id="idType_${i}">
           <option value="">Select</option>
           <option value="Aadhaar Card">Aadhaar Card</option>
           <option value="Passport">Passport</option>
+          <option value="Voter ID">Voter ID</option>
+          <option value="PAN Card">PAN Card</option>
+          <option value="Driving Licence">Driving Licence</option>
         </select>
       </div>
       <div class="field-group">
-        <label for="idNumber_">Photo ID Number *</label>
-        <input type="text" id="idNumber_" placeholder="ID Number" maxlength="20" autocomplete="off" />
+        <label for="idNumber_${i}">Photo ID Number *</label>
+        <input type="text" id="idNumber_${i}" placeholder="ID Card Number" maxlength="25" autocomplete="off" />
       </div>
     </div>
-  ;
+  `;
 
-  // Collapse toggle (Accordion style)
+  // Accordion toggle
   card.querySelector('.pilgrim-card-header').addEventListener('click', (e) => {
     if (e.target.classList.contains('btn-clear-pilgrim')) return;
     
     const isCurrentlyCollapsed = card.classList.contains('collapsed');
     
-    document.querySelectorAll('.pilgrim-card').forEach(c => {
-      c.classList.add('collapsed');
-    });
+    // Collapse all other cards for clean UI
+    document.querySelectorAll('.pilgrim-card').forEach(c => c.classList.add('collapsed'));
     
+    // Expand clicked card if it was collapsed
     if (isCurrentlyCollapsed) {
       card.classList.remove('collapsed');
     }
@@ -101,126 +156,146 @@ function createCard(i) {
 
   // Live dot update
   ['name', 'age', 'gender', 'idType', 'idNumber'].forEach(field => {
-    const el = card.querySelector(#_);
-    el.addEventListener('input', () => updateDot(i));
-    el.addEventListener('change', () => updateDot(i));
+    const el = card.querySelector(`#${field}_${i}`);
+    if (el) {
+      el.addEventListener('input', () => updateDot(i));
+      el.addEventListener('change', () => {
+        updateDot(i);
+        saveAllData();
+      });
+    }
   });
 
   return card;
 }
 
 function updateDot(i) {
-  const name = document.getElementById("name_")?.value?.trim();
-  const dot = document.getElementById("dot_");
+  const name = document.getElementById(`name_${i}`)?.value?.trim();
+  const dot = document.getElementById(`dot_${i}`);
   if (dot) dot.classList.toggle('active', !!name);
 }
 
 // --- DATA PERSISTENCE ---
 
 async function loadAllData() {
-  const result = await chrome.storage.local.get(['pilgrims', 'settings', 'address']);
+  const result = await chrome.storage.local.get(['pilgrims', 'contact', 'address', 'settings']);
   const pilgrims = result.pilgrims || [];
+  const contact = result.contact || result.address || {};
   const settings = result.settings || { autoClickContinue: true, autoClickPayNow: true };
-  const address = result.address || {};
 
-  // Fill pilgrim forms
+  // Load Contact Details
+  setField('contactEmail', contact.email || '');
+  setField('contactMobile', contact.mobile || contact.phone || '');
+  setField('contactCity', contact.city || '');
+  setField('contactState', contact.state || '');
+  setField('contactPincode', contact.pincode || contact.zipCode || '');
+  setField('contactAddress', contact.address || contact.line1 || '');
+  updateContactDot();
+
+  // Load Pilgrim Details
   for (let i = 0; i < MAX_PILGRIMS; i++) {
     const p = pilgrims[i];
     if (!p) continue;
-    setField("name_", p.name);
-    setField("age_", p.age);
-    setField("gender_", p.gender);
-    setField("idType_", p.idType);
-    setField("idNumber_", p.idNumber);
+    setField(`name_${i}`, p.name);
+    setField(`age_${i}`, p.age);
+    setField(`gender_${i}`, p.gender);
+    setField(`idType_${i}`, p.idType || p.idProof);
+    setField(`idNumber_${i}`, p.idNumber);
     updateDot(i);
   }
 
-  // Address
-  setField('addrLine1', address.line1);
-  setField('addrCity', address.city);
-  setField('addrState', address.state);
-  setField('addrPincode', address.pincode);
-
-  // Settings
-  document.getElementById('optContinue').checked = settings.autoClickContinue !== false;
-  document.getElementById('optPayNow').checked = settings.autoClickPayNow !== false;
+  // Load Settings
+  const optContinue = document.getElementById('optContinue');
+  const optPayNow = document.getElementById('optPayNow');
+  if (optContinue) optContinue.checked = settings.autoClickContinue !== false;
+  if (optPayNow) optPayNow.checked = settings.autoClickPayNow !== false;
 }
 
 function setField(id, value) {
-  const el = document.getElementById(id.replace(/"/g, ''));
-  if (el && value !== undefined && value !== null) el.value = value;
+  const el = document.getElementById(id);
+  if (el && value !== undefined && value !== null) {
+    el.value = value;
+  }
 }
 
 async function saveAllData() {
   const pilgrims = [];
   for (let i = 0; i < MAX_PILGRIMS; i++) {
-    const name = document.getElementById(
-ame_)?.value?.trim() || '';
+    const name = document.getElementById(`name_${i}`)?.value?.trim() || '';
     pilgrims.push(name ? {
       name,
-      age: document.getElementById(ge_)?.value?.trim() || '',
-      gender: document.getElementById(gender_)?.value || '',
-      idType: document.getElementById(idType_)?.value || '',
-      idNumber: document.getElementById(idNumber_)?.value?.trim() || '',
+      age: document.getElementById(`age_${i}`)?.value?.trim() || '',
+      gender: document.getElementById(`gender_${i}`)?.value || '',
+      idType: document.getElementById(`idType_${i}`)?.value || '',
+      idProof: document.getElementById(`idType_${i}`)?.value || '',
+      idNumber: document.getElementById(`idNumber_${i}`)?.value?.trim() || '',
     } : null);
   }
 
+  const contact = {
+    email: document.getElementById('contactEmail')?.value?.trim() || '',
+    mobile: document.getElementById('contactMobile')?.value?.trim() || '',
+    city: document.getElementById('contactCity')?.value?.trim() || '',
+    state: document.getElementById('contactState')?.value || '',
+    pincode: document.getElementById('contactPincode')?.value?.trim() || '',
+    address: document.getElementById('contactAddress')?.value?.trim() || '',
+    country: 'India'
+  };
+
   const settings = {
-    autoClickContinue: document.getElementById('optContinue').checked,
-    autoClickPayNow: document.getElementById('optPayNow').checked,
+    autoClickContinue: document.getElementById('optContinue')?.checked !== false,
+    autoClickPayNow: document.getElementById('optPayNow')?.checked !== false,
   };
 
-  const address = {
-    line1: document.getElementById('addrLine1')?.value?.trim() || '',
-    city: document.getElementById('addrCity')?.value?.trim() || '',
-    state: document.getElementById('addrState')?.value || '',
-    pincode: document.getElementById('addrPincode')?.value?.trim() || ''
-  };
-
-  await chrome.storage.local.set({ pilgrims, settings, address });
+  await chrome.storage.local.set({ pilgrims, contact, address: contact, settings });
 }
 
 // --- ATTACH LISTENERS ---
 
 function attachListeners() {
+  // Save All button
   document.getElementById('btnSave').addEventListener('click', async () => {
     await saveAllData();
-    showBanner('success', 'Pilgrim details saved!');
+    showBanner('success', '✓ All Pilgrim & Contact details saved successfully!');
   });
 
-  const btnSaveAddress = document.getElementById('btnSaveAddress');
-  if (btnSaveAddress) {
-      btnSaveAddress.addEventListener('click', async () => {
-        await saveAllData();
-        showBanner('success', 'Address details saved!');
-      });
-  }
-
+  // Start Auto-Fill button (Fills both Contact and Pilgrims)
   document.getElementById('btnAutoFill').addEventListener('click', triggerAutoFill);
 
+  // Clear All button
   document.getElementById('btnClearAll').addEventListener('click', async () => {
-    if (!confirm('Clear all pilgrim data?')) return;
-    await chrome.storage.local.remove('pilgrims');
+    if (!confirm('Clear all saved Pilgrim & Contact data?')) return;
+    await chrome.storage.local.remove(['pilgrims', 'contact', 'address']);
     buildPilgrimCards();
-    showBanner('success', 'All data cleared');
+    ['contactEmail', 'contactMobile', 'contactCity', 'contactState', 'contactPincode', 'contactAddress'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    updateContactDot();
+    showBanner('success', 'All saved data cleared.');
   });
 
-  document.getElementById('pilgrimList').addEventListener('click', (e) => {
+  // Clear individual pilgrim buttons
+  document.getElementById('pilgrimList').addEventListener('click', async (e) => {
     const idx = e.target.dataset.clear;
     if (idx === undefined) return;
-    const i = parseInt(idx);
+    const i = parseInt(idx, 10);
     ['name', 'age', 'gender', 'idType', 'idNumber'].forEach(f => {
-      const el = document.getElementById(${f}_);
+      const el = document.getElementById(`${f}_${i}`);
       if (el) el.value = '';
     });
     updateDot(i);
-    showBanner('success', Pilgrim  cleared);
+    await saveAllData();
+    showBanner('success', `Pilgrim ${i + 1} cleared`);
   });
 
+  // Settings auto-save
   ['optContinue', 'optPayNow'].forEach(id => {
-    document.getElementById(id).addEventListener('change', saveAllData);
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('change', saveAllData);
   });
 
+  // Listen for live status messages from content.js
   chrome.runtime.onMessage.addListener((msg) => {
     if (msg.action === 'statusUpdate') {
       showBanner(msg.type, msg.message, msg.type === 'success' || msg.type === 'error' ? 6000 : 0);
@@ -231,130 +306,112 @@ function attachListeners() {
 // --- TRIGGER AUTO-FILL ---
 
 async function triggerAutoFill() {
+  // 1. Save all current values first
   await saveAllData();
 
-  const result = await chrome.storage.local.get(['pilgrims', 'settings', 'address']);
+  const result = await chrome.storage.local.get(['pilgrims', 'contact', 'settings']);
   const pilgrims = (result.pilgrims || []).filter(p => p && p.name);
+  const contact = result.contact || {};
   const settings = result.settings || {};
-  const address = result.address || null;
 
-  if (pilgrims.length === 0 && (!address || (!address.line1 && !address.pincode))) {
-    showBanner('error', 'No pilgrim or address data saved. Enter details and save first.');
+  const hasPilgrims = pilgrims.length > 0;
+  const hasContact = !!(contact.email || contact.mobile || contact.city || contact.state || contact.pincode);
+
+  if (!hasPilgrims && !hasContact) {
+    showBanner('error', 'Please enter and save at least one Pilgrim or Contact details first.');
     return;
   }
 
+  // 2. Query active tab
   let tabs;
   try {
     tabs = await chrome.tabs.query({ active: true, currentWindow: true });
   } catch (e) {
-    showBanner('error', 'Cannot access browser tabs');
+    showBanner('error', 'Cannot access browser tabs: ' + e.message);
     return;
   }
 
   const tab = tabs[0];
   if (!tab || !tab.url) {
-    showBanner('error', 'No active tab found');
+    showBanner('error', 'No active tab found.');
     return;
   }
 
-  const isTTD = tab.url.includes('ttdevasthanams.ap.gov.in');
+  // 3. Check if on TTD website
+  const isTTD = tab.url.includes('ttdevasthanams.ap.gov.in') || tab.url.includes('tirupatibalaji.ap.gov.in');
   if (!isTTD) {
-    showBanner('error', 'Please open the TTD booking website first');
+    showBanner('error', 'Please open ttdevasthanams.ap.gov.in in this tab first.');
     return;
   }
 
-  showBanner('running', 'Connecting to page...');
+  showBanner('running', 'Connecting to TTD booking page...');
 
+  // 4. Ensure content script is injected
   try {
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       files: ['content.js']
     });
-    await new Promise(r => setTimeout(r, 300));
-  } catch (injectErr) {}
+    await new Promise(r => setTimeout(r, 200));
+  } catch (injectErr) {
+    // Might already be injected via manifest; continue
+  }
 
+  // 5. Send ping to ensure alive
   try {
     await chrome.tabs.sendMessage(tab.id, { action: 'ping' });
   } catch (e) {
-    showBanner('error', 'Could not connect to page. Refresh the TTD page and try again.');
-    return;
+    showBanner('warning', 'Connecting... If page does not respond, please refresh the TTD tab.');
   }
 
-  showBanner('running', Starting auto-fill...);
+  showBanner('running', `Auto-filling ${pilgrims.length} pilgrim(s) & contact details...`);
 
-  let pageState;
-  try {
-    pageState = await chrome.tabs.sendMessage(tab.id, { action: 'getPageState' });
-  } catch (e) {
-    pageState = {};
-  }
-
-  const url = tab.url;
-  const isPilgrimPage = pageState.isPilgrimPage;
-  const isReviewPage = pageState.isReviewPage;
-
-  if (!isPilgrimPage && !isReviewPage) {
-    if (url.includes('slot-booking') || url.includes('booking') || url.includes('seva')) {
-      showBanner('warning', 'Select your date & slot, then click Continue on the website. Then click Start Auto-Fill again.');
-    } else {
-      showBanner('warning', 'Navigate to the TTD booking page and complete slot selection first.');
-    }
-    return;
-  }
-
-  if (isReviewPage) {
-    showBanner('running', 'On review page — clicking Pay Now...');
-    try {
-      const resp = await chrome.tabs.sendMessage(tab.id, {
-        action: 'autoFill',
-        pilgrims,
-        options: { autoClickContinue: false, autoClickPayNow: true, address }
-      });
-      handleResponse(resp);
-    } catch (e) {
-      showBanner('error', 'Error: ' + e.message);
-    }
-    return;
-  }
-
+  // 6. Send autoFill command to content.js
   try {
     const resp = await chrome.tabs.sendMessage(tab.id, {
       action: 'autoFill',
       pilgrims,
+      contact,
       options: {
         autoClickContinue: settings.autoClickContinue !== false,
-        autoClickPayNow: settings.autoClickPayNow !== false,
-        address
+        autoClickPayNow: settings.autoClickPayNow !== false
       }
     });
     handleResponse(resp);
   } catch (e) {
-    showBanner('error', 'Error: ' + e.message);
+    showBanner('error', 'Auto-fill error: ' + e.message);
   }
 }
 
 function handleResponse(resp) {
   if (!resp) {
-    showBanner('error', 'No response from page. Try refreshing and re-running.');
+    showBanner('error', 'No response received. Please refresh the TTD page and try again.');
     return;
   }
   if (resp.success) {
     if (resp.warning) {
-      showBanner('warning', ${resp.warning});
+      showBanner('warning', resp.warning);
     } else {
-      showBanner('success', Done! Details filled. Complete payment on the page.);
+      const parts = [];
+      if (resp.pilgrimsFilled) parts.push(`${resp.pilgrimsFilled} pilgrim(s)`);
+      if (resp.contactFilled) parts.push('contact/address');
+      const filledText = parts.length ? parts.join(' & ') + ' filled.' : 'Details filled.';
+      showBanner('success', `✓ Done! ${filledText} Ready for payment.`);
     }
   } else {
-    showBanner('error', ${resp.error || 'Auto-fill failed'});
+    showBanner('error', `${resp.error || 'Auto-fill could not complete. Check if form is visible.'}`);
   }
 }
+
+// --- BANNER HELPER ---
 
 let bannerTimer = null;
 
 function showBanner(type, message, duration = 5000) {
   const banner = document.getElementById('statusBanner');
+  if (!banner) return;
   banner.textContent = message;
-  banner.className = status-banner ;
+  banner.className = `status-banner ${type}`;
   banner.classList.remove('hidden');
 
   if (bannerTimer) clearTimeout(bannerTimer);
